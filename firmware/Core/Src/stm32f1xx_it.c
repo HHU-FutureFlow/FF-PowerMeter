@@ -1,5 +1,6 @@
 #include "main.h"
 #include "buzzer.h"
+#include "st7789.h"
 #include "stm32f1xx_it.h"
 
 extern PCD_HandleTypeDef hpcd_USB_FS;
@@ -19,6 +20,10 @@ void SysTick_Handler(void) {
 
 void TIM3_IRQHandler(void) {
   buzzer_tim3_irq_handler();
+}
+
+void TIM4_IRQHandler(void) {
+  st7789_backlight_tim4_irq_handler();
 }
 
 void USB_LP_CAN1_RX0_IRQHandler(void) {

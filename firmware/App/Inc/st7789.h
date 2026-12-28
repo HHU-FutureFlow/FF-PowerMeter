@@ -1,6 +1,6 @@
 /**
  * @file st7789.h
- * @brief ST7789V 320x172 RGB565 LCD driver (bit-bang SPI + TIM2 PWM backlight).
+ * @brief ST7789V 320x172 RGB565 LCD driver (bit-bang SPI + TIM4 PWM backlight).
  */
 #ifndef ST7789_H
 #define ST7789_H
@@ -32,7 +32,9 @@
 
 #ifndef UI_HOST_TEST
 void st7789_init(uint8_t rotation, uint8_t invert, uint8_t bgr);
+void st7789_backlight_init(void);
 void st7789_set_backlight(uint8_t pct);
+void st7789_backlight_tim4_irq_handler(void);
 void st7789_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color565);
 void st7789_draw_round_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                             uint8_t r, uint16_t border, uint16_t fill);

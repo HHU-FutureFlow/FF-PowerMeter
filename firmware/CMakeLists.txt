@@ -77,6 +77,7 @@ set(HAL_SRCS
 )
 
 set(APP_SRCS
+    App/Src/audio_player.c
     App/Src/buzzer.c
     App/Src/w25q80.c
     App/Src/config_store.c
@@ -91,6 +92,7 @@ set(APP_SRCS
     App/Src/ui_fonts.c
     App/Src/ui_frme.c
     App/Src/usb_proto.c
+    App/Src/usbd_composite.c
     App/Src/usbd_conf.c
     App/Src/usbd_desc.c
     App/Src/usbd_cdc_if.c
@@ -98,7 +100,6 @@ set(APP_SRCS
     Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c
     Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_ctlreq.c
     Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_ioreq.c
-    Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src/usbd_cdc.c
 )
 
 add_executable(app

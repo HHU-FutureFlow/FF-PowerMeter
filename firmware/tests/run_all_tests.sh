@@ -24,6 +24,7 @@ run_test test_meter_engine      -DHOST_TEST -ICommon/Inc -IApp/Inc tests/test_me
 run_test test_key_input         -DHOST_TEST -IApp/Inc tests/test_key_input.c App/Src/key_input.c
 run_test test_ui_format         -DUI_HOST_TEST -ICommon/Inc -IApp/Inc tests/test_ui_format.c App/Src/ui_frme.c
 run_test test_buzzer            -DHOST_TEST -IApp/Inc tests/test_buzzer.c App/Src/buzzer.c
+run_test test_audio_uac         -DHOST_TEST -IApp/Inc tests/test_audio_uac.c App/Src/audio_player.c App/Src/usbd_composite.c
 run_test test_usb_proto         -DHOST_TEST -ICommon/Inc -IApp/Inc tests/test_usb_proto.c App/Src/usb_proto.c App/Src/config_store.c App/Src/hist_logger.c Common/Src/fw_crc.c
 
-echo "ALL 8 HOST TEST SUITES PASSED"
+echo "ALL 9 HOST TEST SUITES PASSED"

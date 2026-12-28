@@ -9,7 +9,7 @@
 
 /* ST7789V LCD (PA2..PA7) */
 #define LCD_BLK_PORT     GPIOA
-#define LCD_BLK_PIN      GPIO_PIN_2   /* Active-LOW via P-MOS FQ1 (TIM2_CH3) */
+#define LCD_BLK_PIN      GPIO_PIN_2   /* Active-LOW via P-MOS FQ1 (TIM4 soft-PWM) */
 #define LCD_CS_PORT      GPIOA
 #define LCD_CS_PIN       GPIO_PIN_3
 #define LCD_DC_PORT      GPIOA
@@ -48,7 +48,8 @@
 #define FLASH_MOSI_PORT  GPIOB
 #define FLASH_MOSI_PIN   GPIO_PIN_15
 
-/* Passive electromagnetic buzzer (PB10 -> R14 22R -> Q1 MMBT3904M -> DET402, active-HIGH) */
+/* Passive electromagnetic buzzer (PB10 -> R14 22R -> Q1 MMBT3904M -> DET402, active-HIGH)
+ * Driven by TIM2_CH3 (Partial Remap 2) + DMA1_Ch2 for 48 kHz USB audio, or TIM3 IRQ for alarms */
 #define BUZZER_PORT      GPIOB
 #define BUZZER_PIN       GPIO_PIN_10
 

@@ -1,5 +1,6 @@
 #include "usbd_cdc_if.h"
 #include "board_pins.h"
+#include "usbd_composite.h"
 #include "usbd_core.h"
 #include "usbd_desc.h"
 
@@ -16,7 +17,7 @@ static USBD_CDC_LineCodingTypeDef g_linecoding = {
 };
 
 static int8_t CDC_Init_FS(void) {
-  USBD_CDC_SetRxBuffer(&hUsbDeviceFS, g_rx_pkt);
+  USBD_Composite_CDC_SetRxBuffer(&hUsbDeviceFS, g_rx_pkt);
   return (int8_t)USBD_OK;
 }
 
@@ -53,8 +54,8 @@ static int8_t CDC_Receive_FS(uint8_t *Buf, uint32_t *Len) {
   if (g_proto && Buf && Len && *Len > 0U) {
     usb_proto_feed_rx(g_proto, Buf, *Len);
   }
-  USBD_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
-  USBD_CDC_ReceivePacket(&hUsbDeviceFS);
+  USBD_Composite_CDC_SetRxBuffer(&hUsbDeviceFS, &Buf[0]);
+  USBD_Composite_CDC_ReceivePacket(&hUsbDeviceFS);
   return (int8_t)USBD_OK;
 }
 
@@ -76,8 +77,8 @@ void usb_cdc_device_init(UsbProto_t *proto) {
   GPIOA->CRH = (GPIOA->CRH & ~(0xFU << 16U)) | (0x4U << 16U); /* PA12 input floating */
 
   USBD_Init(&hUsbDeviceFS, &FS_Desc, 0U);
-  USBD_RegisterClass(&hUsbDeviceFS, &USBD_CDC);
-  USBD_CDC_RegisterInterface(&hUsbDeviceFS, &g_cdc_fops);
+  USBD_RegisterClass(&hUsbDeviceFS, &USBD_Composite);
+  USBD_Composite_RegisterCDCInterface(&hUsbDeviceFS, &g_cdc_fops);
   USBD_Start(&hUsbDeviceFS);
 }
 
@@ -86,24 +87,22 @@ int usb_cdc_tx_send(const uint8_t *buf, size_t len) {
       !buf || len == 0U || len > sizeof(g_tx_dma_buf)) {
     return -1;
   }
-  USBD_CDC_HandleTypeDef *hcdc = (USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
   uint32_t start = HAL_GetTick();
-  while (hcdc->TxState != 0U) {
+  while (USBD_Composite_CDC_IsTxBusy(&hUsbDeviceFS) != 0U) {
     if ((HAL_GetTick() - start) > 20U) {
       return -1;
     }
   }
   memcpy(g_tx_dma_buf, buf, len);
-  USBD_CDC_SetTxBuffer(&hUsbDeviceFS, g_tx_dma_buf, (uint16_t)len);
-  return (USBD_CDC_TransmitPacket(&hUsbDeviceFS) == USBD_OK) ? 0 : -1;
+  USBD_Composite_CDC_SetTxBuffer(&hUsbDeviceFS, g_tx_dma_buf, (uint16_t)len);
+  return (USBD_Composite_CDC_TransmitPacket(&hUsbDeviceFS) == USBD_OK) ? 0 : -1;
 }
 
 bool usb_cdc_tx_is_busy(void) {
   if (hUsbDeviceFS.dev_state != USBD_STATE_CONFIGURED || !hUsbDeviceFS.pClassData) {
     return true;
   }
-  const USBD_CDC_HandleTypeDef *hcdc = (const USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
-  return (hcdc->TxState != 0U);
+  return (USBD_Composite_CDC_IsTxBusy(&hUsbDeviceFS) != 0U);
 }
 
 bool usb_cdc_is_configured(void) {

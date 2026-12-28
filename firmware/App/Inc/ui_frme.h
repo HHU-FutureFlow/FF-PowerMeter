@@ -79,6 +79,7 @@ typedef struct {
   uint16_t    toast_color;
   uint32_t    log_count;
   bool        flash_ok;
+  bool        audio_playing;
 } UiState_t;
 
 void ui_format_model(const MeterSnapshot_t *snap, int16_t otp_01c,

@@ -78,11 +78,83 @@ static void set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
   write_cmd(0x2CU);
 }
 
+/* Active-LOW P-MOSFET backlight on PA2 driven by TIM4 500 Hz software PWM
+ * (frees TIM2_CH3 Partial Remap 2 on PB10 for 48 kHz DMA audio PWM). */
+static volatile uint8_t  g_blk_pwm_active = 0U;
+static volatile uint8_t  g_blk_on_phase = 0U;
+static volatile uint16_t g_blk_on_us = 1000U;
+static volatile uint16_t g_blk_off_us = 1000U;
+
+void st7789_backlight_init(void) {
+  g_blk_pwm_active = 0U;
+  g_blk_on_phase = 0U;
+  /* PA2 active-LOW: HIGH = backlight OFF */
+  LCD_BLK_PORT->BSRR = LCD_BLK_PIN;
+
+  /* TIM4: 72 MHz / 72 = 1 MHz (1 us tick), lowest NVIC priority (4) */
+  RCC->APB1ENR |= RCC_APB1ENR_TIM4EN;
+  TIM4->CR1 = 0U;
+  TIM4->PSC = 71U;
+  TIM4->ARR = 1999U;
+  TIM4->EGR = TIM_EGR_UG;
+  TIM4->SR = (uint16_t)~TIM_SR_UIF;
+  TIM4->DIER = TIM_DIER_UIE;
+  NVIC_SetPriority(TIM4_IRQn, 4U);
+  NVIC_EnableIRQ(TIM4_IRQn);
+}
+
 void st7789_set_backlight(uint8_t pct) {
   if (pct > 100U) pct = 100U;
-  /* Active-LOW P-MOSFET on TIM2_CH3 (ARR=999): pct=100 -> pulse=0 (always LOW) */
-  uint32_t pulse = ((uint32_t)(100U - pct) * 999U) / 100U;
-  TIM2->CCR3 = pulse;
+
+  if (pct == 0U) {
+    g_blk_pwm_active = 0U;
+    TIM4->CR1 &= ~TIM_CR1_CEN;
+    TIM4->SR = (uint16_t)~TIM_SR_UIF;
+    LCD_BLK_PORT->BSRR = LCD_BLK_PIN; /* Active-LOW: HIGH = OFF */
+    return;
+  }
+  if (pct >= 100U) {
+    g_blk_pwm_active = 0U;
+    TIM4->CR1 &= ~TIM_CR1_CEN;
+    TIM4->SR = (uint16_t)~TIM_SR_UIF;
+    LCD_BLK_PORT->BRR = LCD_BLK_PIN; /* Active-LOW: LOW = 100% ON */
+    return;
+  }
+
+  /* 500 Hz period = 2000 us */
+  uint16_t on_us = (uint16_t)((uint32_t)pct * 20U);
+  if (on_us < 20U) on_us = 20U;
+  if (on_us > 1980U) on_us = 1980U;
+  g_blk_on_us = on_us;
+  g_blk_off_us = (uint16_t)(2000U - on_us);
+
+  if (!g_blk_pwm_active) {
+    g_blk_on_phase = 1U;
+    LCD_BLK_PORT->BRR = LCD_BLK_PIN; /* Active-LOW ON */
+    TIM4->CNT = 0U;
+    TIM4->ARR = (uint16_t)(g_blk_on_us - 1U);
+    TIM4->SR = (uint16_t)~TIM_SR_UIF;
+    g_blk_pwm_active = 1U;
+    TIM4->CR1 |= TIM_CR1_CEN;
+  }
+}
+
+void st7789_backlight_tim4_irq_handler(void) {
+  if ((TIM4->SR & TIM_SR_UIF) == 0U) return;
+  TIM4->SR = (uint16_t)~TIM_SR_UIF;
+  if (!g_blk_pwm_active) {
+    TIM4->CR1 &= ~TIM_CR1_CEN;
+    return;
+  }
+  if (g_blk_on_phase) {
+    LCD_BLK_PORT->BSRR = LCD_BLK_PIN; /* OFF */
+    g_blk_on_phase = 0U;
+    TIM4->ARR = (uint16_t)(g_blk_off_us - 1U);
+  } else {
+    LCD_BLK_PORT->BRR = LCD_BLK_PIN; /* ON */
+    g_blk_on_phase = 1U;
+    TIM4->ARR = (uint16_t)(g_blk_on_us - 1U);
+  }
 }
 
 void st7789_init(uint8_t rotation, uint8_t invert, uint8_t bgr) {

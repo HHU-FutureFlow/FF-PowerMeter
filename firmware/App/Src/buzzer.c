@@ -188,8 +188,10 @@ static void buzzer_hw_apply(uint16_t freq_hz, uint8_t duty_pct) {
   g_buz_low_us = (uint16_t)low_us;
 
   if (!g_buz_hw_active) {
-    g_buz_pin_high = 0U;
+    /* Reclaim PB10 as GPIO Push-Pull 2 MHz in case USB audio had it in AF_PP */
     BUZZER_PORT->BRR = BUZZER_PIN;
+    GPIOB->CRH = (GPIOB->CRH & ~(0x0FU << 8U)) | (0x02U << 8U);
+    g_buz_pin_high = 0U;
     TIM3->CNT = 0U;
     TIM3->ARR = (uint16_t)(low_us - 1U);
     TIM3->SR = (uint16_t)~TIM_SR_UIF;
@@ -230,6 +232,10 @@ void buzzer_preview(uint8_t sound_id, uint8_t vol) {
 void buzzer_step(bool alarm_active, uint8_t sound_id, uint8_t vol, uint32_t dt_ms) {
   buzzer_state_step(&g_buz_state, alarm_active, sound_id, vol, dt_ms);
   buzzer_hw_apply(g_buz_state.out_freq_hz, g_buz_state.out_duty_pct);
+}
+
+bool buzzer_is_active(void) {
+  return g_buz_state.alarm_playing || g_buz_state.preview_active;
 }
 
 void buzzer_tim3_irq_handler(void) {

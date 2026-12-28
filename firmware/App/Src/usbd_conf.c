@@ -2,7 +2,8 @@
 #include "stm32f1xx_hal.h"
 #include "usbd_def.h"
 #include "usbd_core.h"
-#include "usbd_cdc.h"
+#include "usbd_composite.h"
+#include "audio_player.h"
 
 PCD_HandleTypeDef hpcd_USB_FS;
 
@@ -38,11 +39,15 @@ void HAL_PCD_SOFCallback(PCD_HandleTypeDef *hpcd) {
 }
 
 void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd) {
+  USB->CNTR &= (uint16_t)~USB_CNTR_SOFM;
+  audio_usb_stream_close();
   USBD_LL_SetSpeed((USBD_HandleTypeDef *)hpcd->pData, USBD_SPEED_FULL);
   USBD_LL_Reset((USBD_HandleTypeDef *)hpcd->pData);
 }
 
 void HAL_PCD_SuspendCallback(PCD_HandleTypeDef *hpcd) {
+  USB->CNTR &= (uint16_t)~USB_CNTR_SOFM;
+  audio_usb_stream_close();
   USBD_LL_Suspend((USBD_HandleTypeDef *)hpcd->pData);
 }
 
@@ -55,6 +60,8 @@ void HAL_PCD_ConnectCallback(PCD_HandleTypeDef *hpcd) {
 }
 
 void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd) {
+  USB->CNTR &= (uint16_t)~USB_CNTR_SOFM;
+  audio_usb_stream_close();
   USBD_LL_DevDisconnected((USBD_HandleTypeDef *)hpcd->pData);
 }
 
@@ -72,11 +79,23 @@ USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev) {
     return USBD_FAIL;
   }
 
-  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, 0x00U, PCD_SNG_BUF, 0x18U);
-  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, 0x80U, PCD_SNG_BUF, 0x58U);
-  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, CDC_OUT_EP, PCD_SNG_BUF, 0x98U);
-  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, CDC_IN_EP, PCD_SNG_BUF, 0xD8U);
-  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, CDC_CMD_EP, PCD_SNG_BUF, 0x118U);
+  /* STM32F103 512-byte USB PMA layout (EP0..EP3 BTABLE = 0x000..0x01F):
+   *   EP0 OUT (64 B):          0x020..0x05F
+   *   EP0 IN  (64 B):          0x060..0x09F
+   *   EP1 OUT CDC (64 B):      0x0A0..0x0DF
+   *   EP1 IN  CDC (64 B):      0x0E0..0x11F
+   *   EP2 IN  CDC Cmd (8 B):   0x120..0x127
+   *   EP3 OUT UAC DBUF0 (96B): 0x128..0x187
+   *   EP3 OUT UAC DBUF1 (96B): 0x188..0x1E7
+   *   Total = 0x1E8 (488 B <= 512 B)
+   */
+  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, 0x00U, PCD_SNG_BUF, 0x020U);
+  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, 0x80U, PCD_SNG_BUF, 0x060U);
+  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, USBD_COMP_CDC_OUT_EP, PCD_SNG_BUF, 0x0A0U);
+  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, USBD_COMP_CDC_IN_EP, PCD_SNG_BUF, 0x0E0U);
+  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, USBD_COMP_CDC_CMD_EP, PCD_SNG_BUF, 0x120U);
+  HAL_PCDEx_PMAConfig((PCD_HandleTypeDef *)pdev->pData, USBD_COMP_AUDIO_OUT_EP, PCD_DBL_BUF,
+                      ((uint32_t)0x188U << 16U) | 0x128U);
   return USBD_OK;
 }
 
@@ -150,9 +169,8 @@ void USBD_LL_Delay(uint32_t Delay) {
 }
 
 void *USBD_static_malloc(uint32_t size) {
-  static uint32_t mem[(sizeof(USBD_CDC_HandleTypeDef) + 3U) / 4U];
-  if (size > sizeof(mem)) return NULL;
-  return mem;
+  (void)size;
+  return NULL;
 }
 
 void USBD_static_free(void *p) {

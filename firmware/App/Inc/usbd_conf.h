@@ -11,7 +11,7 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 
-#define USBD_MAX_NUM_INTERFACES        1U
+#define USBD_MAX_NUM_INTERFACES        4U
 #define USBD_MAX_NUM_CONFIGURATION     1U
 #define USBD_MAX_STR_DESC_SIZ          128U
 #define USBD_SUPPORT_USER_STRING_DESC  0U

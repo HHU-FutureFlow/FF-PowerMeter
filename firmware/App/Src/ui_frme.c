@@ -1136,6 +1136,12 @@ static void render_main_page(const MeterSnapshot_t *snap, const DeviceConfig_t *
   UiRenderModel_t cur;
   ui_format_model(snap, cfg->otp_01c, usb_connected, log_active, &cur);
 
+  /* USB Audio Speaker active override on tile 2 */
+  if (st->audio_playing) {
+    cur.tile2 = "SPK";
+    cur.tile2_color = COLOR_PURPLE;
+  }
+
   /* Logger fault/pause override on tile 3 */
   if (!st->flash_ok) {
     cur.tile3 = "NOFL";

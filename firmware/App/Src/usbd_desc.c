@@ -3,12 +3,12 @@
 #include "usbd_conf.h"
 
 #define USBD_VID                     0x0483U
-#define USBD_PID_FS                  0x5740U
+#define USBD_PID_FS                  0x5741U /* Composite CDC + UAC 1.0 Speaker */
 #define USBD_LANGID_STRING           0x0409U
 #define USBD_MANUFACTURER_STRING     "FF-OpenHW"
 #define USBD_PRODUCT_STRING_FS       "FF-PowerMeter"
-#define USBD_CONFIGURATION_STRING_FS "CDC Config"
-#define USBD_INTERFACE_STRING_FS     "CDC Interface"
+#define USBD_CONFIGURATION_STRING_FS "CDC+Audio Config"
+#define USBD_INTERFACE_STRING_FS     "FF-PowerMeter"
 
 static uint8_t *USBD_FS_DeviceDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
 static uint8_t *USBD_FS_LangIDStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
@@ -32,13 +32,13 @@ __ALIGN_BEGIN static uint8_t USBD_FS_DeviceDesc[USB_LEN_DEV_DESC] __ALIGN_END = 
     0x12,
     USB_DESC_TYPE_DEVICE,
     0x00, 0x02,
-    0x02, /* bDeviceClass: CDC */
-    0x02, /* bDeviceSubClass */
-    0x00, /* bDeviceProtocol */
+    0xEF, /* bDeviceClass: Miscellaneous (IAD Composite) */
+    0x02, /* bDeviceSubClass: Common Class */
+    0x01, /* bDeviceProtocol: Interface Association Descriptor */
     USB_MAX_EP0_SIZE,
     LOBYTE(USBD_VID), HIBYTE(USBD_VID),
     LOBYTE(USBD_PID_FS), HIBYTE(USBD_PID_FS),
-    0x00, 0x02,
+    0x01, 0x02,
     USBD_IDX_MFC_STR,
     USBD_IDX_PRODUCT_STR,
     USBD_IDX_SERIAL_STR,

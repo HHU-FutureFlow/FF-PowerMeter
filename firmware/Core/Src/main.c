@@ -1,4 +1,5 @@
 #include "main.h"
+#include "audio_player.h"
 #include "board_pins.h"
 #include "buzzer.h"
 #include "config_store.h"
@@ -19,7 +20,6 @@
 
 I2C_HandleTypeDef hi2c1;
 SPI_HandleTypeDef hspi2;
-TIM_HandleTypeDef htim2;
 
 static const FlashDev_t *g_flash = NULL;
 static DeviceConfig_t    g_cfg;
@@ -37,7 +37,6 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_SPI2_Init(void);
-static void MX_TIM2_Init(void);
 
 static uint8_t read_keys_raw(void) {
   uint8_t k = 0U;
@@ -84,6 +83,7 @@ static void proto_energy_reset(void) {
 }
 
 static void proto_buzzer_test(uint8_t sound_id, uint8_t volume) {
+  audio_tick_10ms(true);
   buzzer_preview(sound_id, volume);
 }
 
@@ -180,6 +180,7 @@ static void handle_key_event(KeyEvent_t evt) {
           g_cfg.buzzer_flags ^= BUZ_DIS_ALL;
           g_ui.cfg_dirty = true;
           if ((g_cfg.buzzer_flags & BUZ_DIS_ALL) == 0U) {
+            audio_tick_10ms(true);
             buzzer_preview(g_cfg.buzzer_sound, g_cfg.buzzer_volume);
           }
           break;
@@ -217,7 +218,8 @@ int main(void) {
   SystemClock_Config();
   MX_GPIO_Init();
   buzzer_init();
-  MX_TIM2_Init();
+  audio_init();
+  st7789_backlight_init();
   MX_I2C1_Init();
   MX_SPI2_Init();
 
@@ -306,8 +308,13 @@ int main(void) {
       uint16_t bus_raw = 0;
       bool ina_ok = (ina226_read_raw(&hi2c1, &shunt_raw, &bus_raw) == 0);
       meter_step_10ms(&g_meter, shunt_raw, bus_raw, ina_ok, last_temp, lm75_ok, dt);
-      buzzer_step(meter_should_buzz(g_snap.status_flags, g_snap.ui_state, g_cfg.buzzer_flags),
-                  g_cfg.buzzer_sound, g_cfg.buzzer_volume, dt);
+      bool alarm_now = meter_should_buzz(g_snap.status_flags, g_snap.ui_state, g_cfg.buzzer_flags);
+      if (alarm_now) {
+        audio_tick_10ms(true);
+      }
+      buzzer_step(alarm_now, g_cfg.buzzer_sound, g_cfg.buzzer_volume, dt);
+      audio_tick_10ms(buzzer_is_active());
+      g_ui.audio_playing = audio_is_playing();
     }
 
     if ((now - t_anim) >= 33U) {
@@ -390,9 +397,10 @@ static void MX_GPIO_Init(void) {
   RCC->APB1ENR |= RCC_APB1ENR_PWREN;
   AFIO->MAPR = (AFIO->MAPR & ~AFIO_MAPR_SWJ_CFG) | AFIO_MAPR_SWJ_CFG_JTAGDISABLE;
 
-  /* PA2: TIM2_CH3 AF_PP 2MHz (0xA); PA3..PA7: LCD OUT_PP 50MHz (0x3) */
-  GPIOA->BSRR = LCD_CS_PIN | LCD_RES_PIN | ((uint32_t)(LCD_DC_PIN | LCD_SDA_PIN | LCD_SCL_PIN) << 16U);
-  GPIOA->CRL = (GPIOA->CRL & 0x000000FFU) | 0x33333A00U;
+  /* PA2: LCD_BLK OUT_PP 2MHz (0x2, active-LOW HIGH=OFF); PA3..PA7: LCD OUT_PP 50MHz (0x3) */
+  GPIOA->BSRR = LCD_BLK_PIN | LCD_CS_PIN | LCD_RES_PIN |
+                ((uint32_t)(LCD_DC_PIN | LCD_SDA_PIN | LCD_SCL_PIN) << 16U);
+  GPIOA->CRL = (GPIOA->CRL & 0x000000FFU) | 0x33333200U;
 
   /* PB0, PB1: KEY1/KEY2 input pull-up (0x8, ODR=1);
    * PB6, PB7: I2C1 AF_OD 50MHz (0xF) */
@@ -421,17 +429,6 @@ static void MX_I2C1_Init(void) {
 static void MX_SPI2_Init(void) {
   RCC->APB1ENR |= RCC_APB1ENR_SPI2EN;
   SPI2->CR1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_SPE; /* 36/2 = 18 MHz */
-}
-
-static void MX_TIM2_Init(void) {
-  RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
-  TIM2->PSC = 71U;    /* 72MHz / 72 = 1MHz */
-  TIM2->ARR = 999U;   /* 1kHz PWM */
-  TIM2->CCR3 = 999U;  /* Backlight OFF initially */
-  TIM2->CCMR2 = (6U << TIM_CCMR2_OC3M_Pos); /* PWM1 on CH3 */
-  TIM2->CCER = TIM_CCER_CC3E;
-  TIM2->EGR = TIM_EGR_UG;
-  TIM2->CR1 = TIM_CR1_CEN;
 }
 
 void SystemClock_Config(void) {

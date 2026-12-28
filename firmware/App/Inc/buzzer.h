@@ -49,6 +49,7 @@ void buzzer_state_step(BuzzerState_t *st, bool alarm_active,
 void buzzer_init(void);
 void buzzer_preview(uint8_t sound_id, uint8_t vol);
 void buzzer_step(bool alarm_active, uint8_t sound_id, uint8_t vol, uint32_t dt_ms);
+bool buzzer_is_active(void);
 void buzzer_tim3_irq_handler(void);
 #endif
 

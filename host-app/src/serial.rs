@@ -123,7 +123,7 @@ impl SerialManager {
                     ),
                 };
                 let lc = format!("{mfg} {prod}").to_lowercase();
-                let is_likely_device = (vid == "0483" && pid == "5740")
+                let is_likely_device = (vid == "0483" && (pid == "5740" || pid == "5741"))
                     || lc.contains("ff-powermeter")
                     || lc.contains("stm32");
                 let note = if is_likely_device {

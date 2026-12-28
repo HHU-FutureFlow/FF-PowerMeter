@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-28
+
+### ✨ 彩蛋 / 奇特重磅特性：功率计秒变免驱 USB 声卡小音箱！
+- **没错，这是一台能直接插电脑当音箱听歌的双向直流功率计**：在仅 `64 KB Flash / 20 KB SRAM` 的 `STM32F103C8T6` 与板载一颗小小的贴片无源电磁蜂鸣器（`DET402`）上，通过软硬件压榨，现已支持 **USB 复合设备（CDC 虚拟串口 + UAC 1.0 USB 音频扬声器）**，插入 Windows 10/11 / macOS / Linux 即可免驱识别为系统音频播放设备（`FF-PowerMeter`），**边测功率边放音乐、音量与静音直接由系统音量滑块控制**，且丝毫不影响实时计量、彩屏刷新、历史记录与 USB 通信！
+
+### Added
+- **USB 复合驱动（CDC ACM + UAC 1.0 扬声器）**：
+  - 全新 `usbd_composite` 4 接口 IAD 复合设备栈（`PID 0x5741`），在 `512 B` STM32F103 USB PMA 内实现 CDC 串口与 `48 kHz / 16-bit / 单声道` 双缓冲等时音频流共存，支持系统主音量（`-48..0 dB`，1 dB 步进）与静音控制。
+  - MAIN 页面右上 Tile 2 在音乐播放期间显示紫色 `SPK` 徽章；功率计安全报警（`OV/UV/OC/OP/OT/ERR`）与蜂鸣器试听具备最高优先级，自动抢占音乐并在报警结束后恢复播放。
+- **蜂鸣器“黑科技”高保真 PWM-DSP 音频引擎（`audio_player`）**：
+  - **48 kHz 中心对齐双更新 PWM + 96 kHz 2 阶 ΔΣ 噪声整形**：将 `TIM2_CH3` 重映射至 `PB10`（背光迁移至 `TIM4` 500 Hz 软 PWM），以 `TIM2_UP` 96 kHz DMA 环形驱动 + 4-tap 三次半带 2× 上采样 + 阻尼 2 阶误差反馈 SDM，将人声段有效动态范围提升至 ~`14.5 bit`，配合迟滞自适应 `ARR` 时钟跟踪，端到端延迟仅 `5.3 ms`。
+  - **24-bit 逆向声学 EQ + 母带级前瞻限幅**：3 级 Q29 `int64_t` 双二阶滤波器（`340 Hz` 高通去次低音杂振、`2731 Hz` 窄带抗蜂鸣器机械谐振峰、`6200 Hz` 线圈电感高频亮度补偿）+ 真均值响度自动增益（`1.0×..8.0×`，带底噪门）+ `64` 样本（`1.33 ms`）前瞻砖墙限幅器，兼顾大音量与清晰还原原声。
+  - **硬件热保护不变式**：工作平均占空比严格控制在 `< 45%`（`4.9%..84.9%` 对称驱动避开三极管死区与电感 DCM 失真），静音 `150 ms`、静音开关、USB 挂起/复位/断开时平滑归零至 `0% / 0 mA`。
+- **主机端 C 单元测试**：新增 `test_audio_uac`（72,646 条断言，覆盖 USB 复合描述符、音量曲线、热安全占空比上限、静音门限、报警抢占与自适应时钟跟踪）。
+
+### Changed
+- **上位机串口识别**：`serial.rs` 同时自动识别传统 `PID 0x5740` 与新版复合设备 `PID 0x5741`。
+- **LCD 背光驱动**：`PA2` 背光由 `TIM2_CH3` 迁移至 `TIM4` 低优先级 500 Hz 软 PWM（0% / 100% 零中断开销），释放 `TIM2_CH3` 给音频硬件 DMA。
+
 ## [1.4.2] - 2026-12-24
 
 ### Added
@@ -135,7 +154,8 @@
 ### Fixed
 - 清理固件死代码并统一头文件与注释规范
 
-[Unreleased]: https://github.com/HHU-FutureFlow/FF-PowerMeter/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/HHU-FutureFlow/FF-PowerMeter/compare/v1.4.3...HEAD
+[1.4.3]: https://github.com/HHU-FutureFlow/FF-PowerMeter/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/HHU-FutureFlow/FF-PowerMeter/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/HHU-FutureFlow/FF-PowerMeter/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/HHU-FutureFlow/FF-PowerMeter/compare/v1.3.2...v1.4.0
